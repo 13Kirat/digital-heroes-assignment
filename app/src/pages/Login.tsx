@@ -9,8 +9,8 @@ import { Loader2, Mail, Lock } from 'lucide-react'
 import { toast } from 'sonner'
 
 export default function Login() {
-  const [email, setEmail] = useState('gs9965416@gmail.com')
-  const [password, setPassword] = useState('admin@123')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
   const [isLoading, setIsLoading] = useState(false)
   const { login } = useAuth()
   const navigate = useNavigate()
