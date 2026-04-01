@@ -1,0 +1,163 @@
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
+import { Button } from '@/components/ui/button'
+import { Badge } from '@/components/ui/badge'
+import { Check, Sparkles, Zap } from 'lucide-react'
+
+export default function Subscription() {
+  const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly')
+
+  const plans = [
+    {
+      id: 'monthly',
+      name: 'Monthly',
+      price: 12,
+      interval: 'month',
+      description: 'Perfect for trying us out',
+      features: [
+        'Enter all monthly draws',
+        'Support your chosen charity',
+        'Track your scores',
+        'View draw results',
+        'Cancel anytime',
+      ],
+      icon: <Zap className="h-6 w-6" />,
+      popular: false,
+    },
+    {
+      id: 'yearly',
+      name: 'Yearly',
+      price: 99,
+      interval: 'year',
+      description: 'Best value for regular players',
+      features: [
+        'Everything in Monthly',
+        'Save 31% vs monthly',
+        'Priority support',
+        'Exclusive promotions',
+        'Early access to new features',
+      ],
+      icon: <Sparkles className="h-6 w-6" />,
+      popular: true,
+    },
+  ]
+
+  const selectedPlan = plans.find(p => p.id === billingCycle) || plans[0]
+
+  return (
+    <div className="pt-24 pb-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-5xl mx-auto">
+        {/* Header */}
+        <div className="text-center mb-12">
+          <h1 className="font-heading text-4xl font-bold mb-4">Choose Your Plan</h1>
+          <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
+            Join the platform, support a charity, and start entering draws. 
+            Every subscription helps make a difference.
+          </p>
+        </div>
+
+        {/* Billing Toggle */}
+        <div className="flex justify-center mb-12">
+          <div className="inline-flex items-center p-1 bg-muted rounded-lg">
+            <button
+              onClick={() => setBillingCycle('monthly')}
+              className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${
+                billingCycle === 'monthly'
+                  ? 'bg-background shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Monthly
+            </button>
+            <button
+              onClick={() => setBillingCycle('yearly')}
+              className={`px-6 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${
+                billingCycle === 'yearly'
+                  ? 'bg-background shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Yearly
+              <Badge variant="success" className="text-xs">Save 31%</Badge>
+            </button>
+          </div>
+        </div>
+
+        {/* Plans */}
+        <div className="grid md:grid-cols-2 gap-8 max-w-3xl mx-auto">
+          {plans.map((plan) => (
+            <Card
+              key={plan.id}
+              className={`relative card-shadow ${
+                plan.popular ? 'border-primary ring-2 ring-primary/20' : ''
+              }`}
+            >
+              {plan.popular && (
+                <div className="absolute -top-4 left-1/2 -translate-x-1/2">
+                  <Badge className="bg-primary text-primary-foreground">
+                    Most Popular
+                  </Badge>
+                </div>
+              )}
+              <CardHeader className="text-center">
+                <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-primary/10 text-primary mx-auto mb-4">
+                  {plan.icon}
+                </div>
+                <CardTitle className="text-2xl">{plan.name}</CardTitle>
+                <CardDescription>{plan.description}</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                <div className="text-center">
+                  <span className="text-4xl font-bold">${plan.price}</span>
+                  <span className="text-muted-foreground">/{plan.interval}</span>
+                </div>
+
+                <ul className="space-y-3">
+                  {plan.features.map((feature, idx) => (
+                    <li key={idx} className="flex items-center gap-3">
+                      <Check className="h-5 w-5 text-primary flex-shrink-0" />
+                      <span className="text-sm">{feature}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <Button 
+                  className="w-full" 
+                  size="lg"
+                  variant={plan.id === billingCycle ? 'default' : 'outline'}
+                  asChild
+                >
+                  <Link to="/register">
+                    Subscribe {plan.name}
+                  </Link>
+                </Button>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+
+        {/* Additional Info */}
+        <div className="mt-16 text-center">
+          <p className="text-sm text-muted-foreground mb-4">
+            All plans include a minimum 10% charity contribution. You can increase this anytime.
+          </p>
+          <div className="flex items-center justify-center gap-8 text-sm text-muted-foreground">
+            <span className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-primary" />
+              Cancel anytime
+            </span>
+            <span className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-primary" />
+              Secure payment
+            </span>
+            <span className="flex items-center gap-2">
+              <Check className="h-4 w-4 text-primary" />
+              24/7 support
+            </span>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}
