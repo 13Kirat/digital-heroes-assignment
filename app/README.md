@@ -4,7 +4,7 @@ A full-stack subscription-based golf platform combining performance tracking, mo
 
 ## Features
 
-- **Subscription System**: Monthly and yearly plans with Stripe integration
+- **Subscription System**: Monthly and yearly plans with Razorpay integration
 - **Score Management**: Enter and track your last 5 golf scores (Stableford format)
 - **Monthly Draws**: Automated draw system with 3/4/5 number match tiers
 - **Charity Integration**: Support verified charities with configurable contribution percentages
@@ -17,7 +17,7 @@ A full-stack subscription-based golf platform combining performance tracking, mo
 - **Frontend**: React + TypeScript + Vite + Tailwind CSS
 - **UI Components**: shadcn/ui + Radix UI
 - **Backend**: Supabase (PostgreSQL + Auth + Storage)
-- **Payments**: Stripe (optional)
+- **Payments**: Razorpay (optional)
 - **Deployment**: Vercel-ready
 
 ## Quick Start
@@ -37,6 +37,7 @@ cp .env.example .env
 ```
 
 Fill in your Supabase credentials:
+
 - `VITE_SUPABASE_URL`: Your Supabase project URL
 - `VITE_SUPABASE_ANON_KEY`: Your Supabase anonymous key
 
@@ -158,7 +159,7 @@ create policy "Users can read own winnings"
   using (auth.uid() = user_id);
 
 -- Storage bucket for winner proofs
-insert into storage.buckets (id, name, public) 
+insert into storage.buckets (id, name, public)
 values ('winner-proofs', 'winner-proofs', false);
 
 -- Allow users to upload their own proofs
@@ -211,6 +212,7 @@ src/
 ## Testing Checklist
 
 ### User Features
+
 - [ ] User signup & login
 - [ ] Subscription flow (view plans)
 - [ ] Score entry - 5-score rolling logic
@@ -220,6 +222,7 @@ src/
 - [ ] Responsive design on mobile and desktop
 
 ### Admin Features
+
 - [ ] Admin login
 - [ ] User management (view users)
 - [ ] Draw system (view/create draws)

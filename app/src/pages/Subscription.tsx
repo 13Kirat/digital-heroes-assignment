@@ -8,6 +8,79 @@ import { Check, Sparkles, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { createSubscription } from '@/services/supabase'
 
+interface RazorpayResponse {
+  razorpay_payment_id: string
+  razorpay_order_id?: string
+  razorpay_signature?: string
+}
+
+interface RazorpayFailureResponse {
+  error?: {
+    code?: string
+    description?: string
+    source?: string
+    step?: string
+    reason?: string
+    metadata?: {
+      payment_id?: string
+      order_id?: string
+    }
+  }
+}
+
+interface RazorpayOptions {
+  key: string
+  amount: number
+  currency: string
+  name: string
+  description: string
+  prefill?: {
+    name?: string
+    email?: string
+    contact?: string
+  }
+  notes?: Record<string, string>
+  handler: (response: RazorpayResponse) => void | Promise<void>
+  modal?: {
+    ondismiss?: () => void
+  }
+  theme?: {
+    color?: string
+  }
+}
+
+interface RazorpayInstance {
+  open: () => void
+  on: (event: 'payment.failed', callback: (response: RazorpayFailureResponse) => void) => void
+}
+
+declare global {
+  interface Window {
+    Razorpay?: new (options: RazorpayOptions) => RazorpayInstance
+  }
+}
+
+async function loadRazorpayScript() {
+  if (window.Razorpay) {
+    return true
+  }
+
+  return new Promise<boolean>((resolve) => {
+    const script = document.createElement('script')
+    script.src = 'https://checkout.razorpay.com/v1/checkout.js'
+    script.async = true
+
+    const timer = setTimeout(() => resolve(false), 15000)
+
+    script.onload = () => resolve(true)
+    script.onerror = () => resolve(false)
+    document.body.appendChild(script)
+
+    script.addEventListener('load', () => clearTimeout(timer), { once: true })
+    script.addEventListener('error', () => clearTimeout(timer), { once: true })
+  })
+}
+
 export default function Subscription() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly')
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -56,17 +129,69 @@ export default function Subscription() {
     }
 
     setIsSubmitting(true)
-    const { error } = await createSubscription(user.id, plan)
-    if (error) {
-      toast.error('Failed to activate subscription')
+
+    const keyId = import.meta.env.VITE_RAZORPAY_KEY_ID
+    if (!keyId || keyId === 'your_razorpay_key_id' || !/^rzp_(test|live)_/.test(keyId)) {
+      toast.error('Set a valid VITE_RAZORPAY_KEY_ID in .env (rzp_test_* or rzp_live_*)')
       setIsSubmitting(false)
       return
     }
 
-    await refreshUser()
-    toast.success('Subscription activated successfully')
-    setIsSubmitting(false)
-    navigate('/dashboard')
+    const isLoaded = await loadRazorpayScript()
+    if (!isLoaded || !window.Razorpay) {
+      toast.error('Failed to load Razorpay checkout')
+      setIsSubmitting(false)
+      return
+    }
+
+    const selected = plans.find((item) => item.id === plan)
+    const amountInPaise = (selected?.price || 0) * 100
+    const currency = (import.meta.env.VITE_RAZORPAY_CURRENCY || 'INR').toUpperCase()
+
+    const razorpay = new window.Razorpay({
+      key: keyId,
+      amount: amountInPaise,
+      currency,
+      name: 'Golf Charity Platform',
+      description: `${selected?.name || 'Subscription'} Plan`,
+      prefill: {
+        name: user.name,
+        email: user.email,
+      },
+      notes: {
+        userId: user.id,
+        plan,
+      },
+      handler: async () => {
+        const { error } = await createSubscription(user.id, plan)
+        if (error) {
+          toast.error('Payment completed but subscription activation failed')
+          setIsSubmitting(false)
+          return
+        }
+
+        await refreshUser()
+        toast.success('Subscription activated successfully')
+        setIsSubmitting(false)
+        navigate('/dashboard')
+      },
+      modal: {
+        ondismiss: () => {
+          setIsSubmitting(false)
+        },
+      },
+      theme: {
+        color: '#0f766e',
+      },
+    })
+
+    razorpay.on('payment.failed', (response) => {
+      const message = response.error?.description || 'Payment failed. Please try again.'
+      toast.error(message)
+      setIsSubmitting(false)
+    })
+
+    razorpay.open()
   }
 
   return (
@@ -87,8 +212,8 @@ export default function Subscription() {
             <button
               onClick={() => setBillingCycle('monthly')}
               className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${billingCycle === 'monthly'
-                  ? 'bg-background shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-background shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
                 }`}
             >
               Monthly
@@ -96,8 +221,8 @@ export default function Subscription() {
             <button
               onClick={() => setBillingCycle('yearly')}
               className={`px-6 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${billingCycle === 'yearly'
-                  ? 'bg-background shadow-sm'
-                  : 'text-muted-foreground hover:text-foreground'
+                ? 'bg-background shadow-sm'
+                : 'text-muted-foreground hover:text-foreground'
                 }`}
             >
               Yearly
