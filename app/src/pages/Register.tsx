@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -9,7 +9,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Loader2, Mail, Lock, User, Heart } from 'lucide-react'
 import { toast } from 'sonner'
 import { useEffect } from 'react'
-import { getCharities } from '@/services/supabase'
+import { createSubscription, getCharities, updateUserProfile } from '@/services/supabase'
 import type { Charity } from '@/types'
 
 export default function Register() {
@@ -22,6 +22,8 @@ export default function Register() {
   const [isLoading, setIsLoading] = useState(false)
   const { register } = useAuth()
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
+  const selectedPlan = searchParams.get('plan') === 'yearly' ? 'yearly' : 'monthly'
 
   useEffect(() => {
     loadCharities()
@@ -32,6 +34,9 @@ export default function Register() {
     setCharities(data)
     if (data.length > 0) {
       setCharityId(data[0].id)
+    } else {
+      setCharityId('')
+      toast.error('No charities available right now. You can still create an account and choose later.')
     }
   }
 
@@ -39,11 +44,26 @@ export default function Register() {
     e.preventDefault()
     setIsLoading(true)
 
-    const { error } = await register(email, password, name)
+    const { error, userId } = await register(email, password, name, {
+      charityId: charityId || undefined,
+      charityContributionPercent: parseInt(charityPercent, 10),
+      plan: selectedPlan,
+    })
 
     if (error) {
       toast.error(error.message || 'Failed to create account')
     } else {
+      if (userId) {
+        const profileUpdates: { charity_id?: string; charity_contribution_percent: number } = {
+          charity_contribution_percent: parseInt(charityPercent, 10),
+        }
+        if (charityId) {
+          profileUpdates.charity_id = charityId
+        }
+
+        await updateUserProfile(userId, profileUpdates)
+        await createSubscription(userId, selectedPlan)
+      }
       toast.success('Account created! Please check your email to verify.')
       navigate('/login')
     }

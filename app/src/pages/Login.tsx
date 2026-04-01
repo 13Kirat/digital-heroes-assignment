@@ -19,13 +19,17 @@ export default function Login() {
     e.preventDefault()
     setIsLoading(true)
 
-    const { error } = await login(email, password)
+    const { error, user } = await login(email, password)
 
     if (error) {
       toast.error(error.message || 'Failed to sign in')
     } else {
       toast.success('Welcome back!')
-      navigate('/dashboard')
+      if (user?.subscription_status === 'active') {
+        navigate('/dashboard')
+      } else {
+        navigate('/subscription')
+      }
     }
 
     setIsLoading(false)

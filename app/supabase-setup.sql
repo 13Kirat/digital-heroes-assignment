@@ -15,7 +15,7 @@ create table if not exists users (
   subscription_plan text check (subscription_plan in ('monthly', 'yearly')),
   subscription_start_date timestamptz,
   subscription_end_date timestamptz,
-  charity_id uuid references charities(id),
+  charity_id uuid,
   charity_contribution_percent integer default 10 check (charity_contribution_percent >= 10 and charity_contribution_percent <= 100),
   created_at timestamptz default now(),
   updated_at timestamptz default now()
@@ -32,6 +32,20 @@ create table if not exists charities (
   is_active boolean default true,
   created_at timestamptz default now()
 );
+
+do $$
+begin
+  if not exists (
+    select 1
+    from pg_constraint
+    where conname = 'users_charity_id_fkey'
+  ) then
+    alter table users
+      add constraint users_charity_id_fkey
+      foreign key (charity_id)
+      references charities(id);
+  end if;
+end $$;
 
 -- Scores table
 create table if not exists scores (
@@ -80,6 +94,21 @@ alter table charities enable row level security;
 alter table draws enable row level security;
 alter table winners enable row level security;
 
+-- SECURITY DEFINER helper to avoid RLS recursion when checking admin role
+create or replace function public.is_admin_user()
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select exists (
+    select 1
+    from public.users
+    where id = auth.uid() and role = 'admin'
+  );
+$$;
+
 -- Users table policies
 create policy "Users can read own profile"
   on users for select
@@ -91,9 +120,7 @@ create policy "Users can update own profile"
 
 create policy "Admins can read all users"
   on users for select
-  using (exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (public.is_admin_user());
 
 -- Scores table policies
 create policy "Users can read own scores"
@@ -110,9 +137,7 @@ create policy "Users can delete own scores"
 
 create policy "Admins can read all scores"
   on scores for select
-  using (exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (public.is_admin_user());
 
 -- Charities table policies
 create policy "Everyone can read active charities"
@@ -121,9 +146,7 @@ create policy "Everyone can read active charities"
 
 create policy "Admins can manage charities"
   on charities for all
-  using (exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (public.is_admin_user());
 
 -- Draws table policies
 create policy "Everyone can read published draws"
@@ -136,9 +159,7 @@ create policy "Authenticated users can read scheduled draws"
 
 create policy "Admins can manage draws"
   on draws for all
-  using (exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (public.is_admin_user());
 
 -- Winners table policies
 create policy "Users can read own winnings"
@@ -147,9 +168,7 @@ create policy "Users can read own winnings"
 
 create policy "Admins can manage winners"
   on winners for all
-  using (exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (public.is_admin_user());
 
 -- =====================================================
 -- FUNCTIONS & TRIGGERS
@@ -196,17 +215,21 @@ on conflict (id) do nothing;
 -- Storage policies
 create policy "Users can upload own proofs"
   on storage.objects for insert
-  with check (bucket_id = 'winner-proofs' and auth.uid() is not null);
+  with check (
+    bucket_id = 'winner-proofs'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
 
 create policy "Users can read own proofs"
   on storage.objects for select
-  using (bucket_id = 'winner-proofs' and auth.uid() is not null);
+  using (
+    bucket_id = 'winner-proofs'
+    and auth.uid()::text = (storage.foldername(name))[1]
+  );
 
 create policy "Admins can read all proofs"
   on storage.objects for select
-  using (bucket_id = 'winner-proofs' and exists (
-    select 1 from users where id = auth.uid() and role = 'admin'
-  ));
+  using (bucket_id = 'winner-proofs' and public.is_admin_user());
 
 -- =====================================================
 -- SAMPLE DATA

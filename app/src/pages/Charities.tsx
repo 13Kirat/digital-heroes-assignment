@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 import { Search, Heart, ExternalLink, DollarSign } from 'lucide-react'
 import { getCharities } from '@/services/supabase'
 import type { Charity } from '@/types'
@@ -20,7 +19,7 @@ export default function Charities() {
 
   useEffect(() => {
     if (searchQuery) {
-      const filtered = charities.filter(c => 
+      const filtered = charities.filter(c =>
         c.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
         c.description.toLowerCase().includes(searchQuery.toLowerCase())
       )
@@ -45,7 +44,7 @@ export default function Charities() {
         <div className="text-center mb-12">
           <h1 className="font-heading text-4xl font-bold mb-4">Our Charities</h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Support causes that matter. Choose a charity during signup and 
+            Support causes that matter. Choose a charity during signup and
             a portion of your subscription goes directly to making a difference.
           </p>
         </div>

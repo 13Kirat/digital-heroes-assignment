@@ -8,33 +8,32 @@ import { Label } from '@/components/ui/label'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Progress } from '@/components/ui/progress'
-import { Separator } from '@/components/ui/separator'
-import { 
-  Trophy, 
-  Heart, 
-  Calendar, 
-  TrendingUp, 
-  DollarSign, 
+import {
+  Trophy,
+  Heart,
+  Calendar,
+  TrendingUp,
+  DollarSign,
   CheckCircle2,
   Clock,
   AlertCircle,
   Loader2,
   Plus,
   Trash2,
-  Edit2,
   Sparkles,
   Target,
   Gift,
   User
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { 
-  getUserScores, 
-  addScore, 
+import {
+  getUserScores,
+  addScore,
   deleteScore,
   getUserWinnings,
   getCharityById,
-  getCurrentDraw 
+  getCurrentDraw,
+  uploadWinnerProof,
 } from '@/services/supabase'
 import type { Score, Winner, Charity, Draw } from '@/types'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -54,7 +53,7 @@ const staggerContainer = {
 }
 
 export default function Dashboard() {
-  const { user, refreshUser } = useAuth()
+  const { user } = useAuth()
   const [scores, setScores] = useState<Score[]>([])
   const [winnings, setWinnings] = useState<Winner[]>([])
   const [charity, setCharity] = useState<Charity | null>(null)
@@ -63,6 +62,7 @@ export default function Dashboard() {
   const [newScore, setNewScore] = useState('')
   const [newDate, setNewDate] = useState('')
   const [isAddingScore, setIsAddingScore] = useState(false)
+  const [uploadingWinnerId, setUploadingWinnerId] = useState<string | null>(null)
 
   useEffect(() => {
     loadDashboardData()
@@ -98,7 +98,7 @@ export default function Dashboard() {
 
     setIsAddingScore(true)
     const { error } = await addScore(user.id, scoreValue, newDate)
-    
+
     if (error) {
       toast.error('Failed to add score')
     } else {
@@ -118,6 +118,20 @@ export default function Dashboard() {
       toast.success('Score deleted')
       await loadDashboardData()
     }
+  }
+
+  async function handleProofUpload(winnerId: string, file: File | null) {
+    if (!file) return
+
+    setUploadingWinnerId(winnerId)
+    const { error } = await uploadWinnerProof(winnerId, file)
+    if (error) {
+      toast.error('Failed to upload proof')
+    } else {
+      toast.success('Proof uploaded successfully')
+      await loadDashboardData()
+    }
+    setUploadingWinnerId(null)
   }
 
   const totalWinnings = winnings.reduce((sum, w) => sum + (w.status === 'paid' ? w.prize_amount : 0), 0)
@@ -143,7 +157,7 @@ export default function Dashboard() {
     <div className="pt-24 pb-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
@@ -160,34 +174,34 @@ export default function Dashboard() {
         </motion.div>
 
         {/* Stats Cards */}
-        <motion.div 
+        <motion.div
           variants={staggerContainer}
           initial="initial"
           animate="animate"
           className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8"
         >
           {[
-            { 
-              icon: CheckCircle2, 
-              label: 'Subscription', 
+            {
+              icon: CheckCircle2,
+              label: 'Subscription',
               value: user?.subscription_status || 'inactive',
               color: user?.subscription_status === 'active' ? 'text-green-600 bg-green-100' : 'text-gray-600 bg-gray-100'
             },
-            { 
-              icon: DollarSign, 
-              label: 'Total Winnings', 
+            {
+              icon: DollarSign,
+              label: 'Total Winnings',
               value: formatCurrency(totalWinnings),
               color: 'text-green-600 bg-green-100'
             },
-            { 
-              icon: Clock, 
-              label: 'Pending', 
+            {
+              icon: Clock,
+              label: 'Pending',
               value: formatCurrency(pendingWinnings),
               color: 'text-yellow-600 bg-yellow-100'
             },
-            { 
-              icon: Heart, 
-              label: 'Charity', 
+            {
+              icon: Heart,
+              label: 'Charity',
               value: `${user?.charity_contribution_percent || 10}%`,
               color: 'text-rose-600 bg-rose-100'
             },
@@ -297,7 +311,7 @@ export default function Dashboard() {
                 <AnimatePresence mode="popLayout">
                   <div className="space-y-3">
                     {scores.length === 0 ? (
-                      <motion.div 
+                      <motion.div
                         initial={{ opacity: 0 }}
                         animate={{ opacity: 1 }}
                         className="text-center py-12"
@@ -357,7 +371,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 {currentDraw ? (
-                  <motion.div 
+                  <motion.div
                     initial={{ opacity: 0, scale: 0.95 }}
                     animate={{ opacity: 1, scale: 1 }}
                     className="p-6 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl border border-primary/20"
@@ -372,7 +386,7 @@ export default function Dashboard() {
                         Scheduled
                       </Badge>
                     </div>
-                    
+
                     <div className="grid sm:grid-cols-2 gap-4 mb-6">
                       <div className="p-4 bg-background rounded-lg">
                         <p className="text-sm text-muted-foreground mb-1">Current Pool</p>
@@ -415,7 +429,7 @@ export default function Dashboard() {
               </CardHeader>
               <CardContent>
                 {charity ? (
-                  <motion.div 
+                  <motion.div
                     initial={{ opacity: 0, y: 20 }}
                     animate={{ opacity: 1, y: 0 }}
                     className="space-y-6"
@@ -494,11 +508,10 @@ export default function Dashboard() {
                         className="flex items-center justify-between p-4 bg-muted rounded-lg"
                       >
                         <div className="flex items-center gap-4">
-                          <div className={`w-12 h-12 rounded-full flex items-center justify-center ${
-                            win.match_count === 5 ? 'bg-amber-100 text-amber-600' :
-                            win.match_count === 4 ? 'bg-blue-100 text-blue-600' :
-                            'bg-green-100 text-green-600'
-                          }`}>
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center ${win.match_count === 5 ? 'bg-amber-100 text-amber-600' :
+                              win.match_count === 4 ? 'bg-blue-100 text-blue-600' :
+                                'bg-green-100 text-green-600'
+                            }`}>
                             <Trophy className="h-6 w-6" />
                           </div>
                           <div>
@@ -512,12 +525,33 @@ export default function Dashboard() {
                         </div>
                         <div className="text-right">
                           <p className="text-xl font-bold">{formatCurrency(win.prize_amount)}</p>
-                          <Badge 
+                          <Badge
                             variant={win.status === 'paid' ? 'success' : win.status === 'verified' ? 'warning' : 'default'}
                             className="mt-1"
                           >
                             {win.status}
                           </Badge>
+                          {(win.status === 'pending' || win.status === 'rejected') && (
+                            <div className="mt-2">
+                              <input
+                                id={`proof-upload-${win.id}`}
+                                type="file"
+                                accept="image/*"
+                                className="hidden"
+                                onChange={(e) => handleProofUpload(win.id, e.target.files?.[0] || null)}
+                              />
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                disabled={uploadingWinnerId === win.id}
+                                asChild
+                              >
+                                <label htmlFor={`proof-upload-${win.id}`}>
+                                  {uploadingWinnerId === win.id ? 'Uploading...' : 'Upload Proof'}
+                                </label>
+                              </Button>
+                            </div>
+                          )}
                         </div>
                       </motion.div>
                     ))}

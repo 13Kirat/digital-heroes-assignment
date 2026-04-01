@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Trophy, Calendar, TrendingUp, Users, DollarSign } from 'lucide-react'
+import { Calendar } from 'lucide-react'
 import { getDraws, getDrawResults } from '@/services/supabase'
 import type { Draw, Winner } from '@/types'
 import { formatCurrency, formatDate } from '@/lib/utils'
@@ -11,21 +11,18 @@ export default function Draws() {
   const [draws, setDraws] = useState<Draw[]>([])
   const [selectedDraw, setSelectedDraw] = useState<Draw | null>(null)
   const [drawResults, setDrawResults] = useState<Winner[]>([])
-  const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     loadDraws()
   }, [])
 
   async function loadDraws() {
-    setIsLoading(true)
     const data = await getDraws()
     setDraws(data)
     if (data.length > 0) {
       setSelectedDraw(data[0])
       await loadDrawResults(data[0].id)
     }
-    setIsLoading(false)
   }
 
   async function loadDrawResults(drawId: string) {
@@ -48,7 +45,7 @@ export default function Draws() {
         <div className="text-center mb-12">
           <h1 className="font-heading text-4xl font-bold mb-4">Monthly Draws</h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Every month, we run a secure draw. Match 3, 4, or 5 numbers to win. 
+            Every month, we run a secure draw. Match 3, 4, or 5 numbers to win.
             If no one hits the top match, the jackpot rolls forward.
           </p>
         </div>
@@ -149,11 +146,10 @@ export default function Draws() {
                       <button
                         key={draw.id}
                         onClick={() => handleDrawSelect(draw)}
-                        className={`w-full text-left p-4 rounded-lg transition-colors ${
-                          selectedDraw?.id === draw.id 
-                            ? 'bg-primary text-primary-foreground' 
+                        className={`w-full text-left p-4 rounded-lg transition-colors ${selectedDraw?.id === draw.id
+                            ? 'bg-primary text-primary-foreground'
                             : 'bg-muted hover:bg-muted/80'
-                        }`}
+                          }`}
                       >
                         <p className="font-medium">{formatDate(draw.draw_date)}</p>
                         <p className={`text-sm ${selectedDraw?.id === draw.id ? 'text-primary-foreground/80' : 'text-muted-foreground'}`}>

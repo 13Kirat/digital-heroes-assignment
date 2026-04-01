@@ -1,12 +1,18 @@
 import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useNavigate } from 'react-router-dom'
+import { useAuth } from '@/contexts/AuthContext'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Badge } from '@/components/ui/badge'
 import { Check, Sparkles, Zap } from 'lucide-react'
+import { toast } from 'sonner'
+import { createSubscription } from '@/services/supabase'
 
 export default function Subscription() {
   const [billingCycle, setBillingCycle] = useState<'monthly' | 'yearly'>('monthly')
+  const [isSubmitting, setIsSubmitting] = useState(false)
+  const { user, isAuthenticated, refreshUser } = useAuth()
+  const navigate = useNavigate()
 
   const plans = [
     {
@@ -43,7 +49,25 @@ export default function Subscription() {
     },
   ]
 
-  const selectedPlan = plans.find(p => p.id === billingCycle) || plans[0]
+  async function handleSubscribe(plan: 'monthly' | 'yearly') {
+    if (!isAuthenticated || !user?.id) {
+      navigate(`/register?plan=${plan}`)
+      return
+    }
+
+    setIsSubmitting(true)
+    const { error } = await createSubscription(user.id, plan)
+    if (error) {
+      toast.error('Failed to activate subscription')
+      setIsSubmitting(false)
+      return
+    }
+
+    await refreshUser()
+    toast.success('Subscription activated successfully')
+    setIsSubmitting(false)
+    navigate('/dashboard')
+  }
 
   return (
     <div className="pt-24 pb-12 px-4 sm:px-6 lg:px-8">
@@ -52,7 +76,7 @@ export default function Subscription() {
         <div className="text-center mb-12">
           <h1 className="font-heading text-4xl font-bold mb-4">Choose Your Plan</h1>
           <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-            Join the platform, support a charity, and start entering draws. 
+            Join the platform, support a charity, and start entering draws.
             Every subscription helps make a difference.
           </p>
         </div>
@@ -62,21 +86,19 @@ export default function Subscription() {
           <div className="inline-flex items-center p-1 bg-muted rounded-lg">
             <button
               onClick={() => setBillingCycle('monthly')}
-              className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${
-                billingCycle === 'monthly'
+              className={`px-6 py-2 rounded-md text-sm font-medium transition-all ${billingCycle === 'monthly'
                   ? 'bg-background shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               Monthly
             </button>
             <button
               onClick={() => setBillingCycle('yearly')}
-              className={`px-6 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${
-                billingCycle === 'yearly'
+              className={`px-6 py-2 rounded-md text-sm font-medium transition-all flex items-center gap-2 ${billingCycle === 'yearly'
                   ? 'bg-background shadow-sm'
                   : 'text-muted-foreground hover:text-foreground'
-              }`}
+                }`}
             >
               Yearly
               <Badge variant="success" className="text-xs">Save 31%</Badge>
@@ -89,9 +111,8 @@ export default function Subscription() {
           {plans.map((plan) => (
             <Card
               key={plan.id}
-              className={`relative card-shadow ${
-                plan.popular ? 'border-primary ring-2 ring-primary/20' : ''
-              }`}
+              className={`relative card-shadow ${plan.popular ? 'border-primary ring-2 ring-primary/20' : ''
+                }`}
             >
               {plan.popular && (
                 <div className="absolute -top-4 left-1/2 -translate-x-1/2">
@@ -122,15 +143,14 @@ export default function Subscription() {
                   ))}
                 </ul>
 
-                <Button 
-                  className="w-full" 
+                <Button
+                  className="w-full"
                   size="lg"
                   variant={plan.id === billingCycle ? 'default' : 'outline'}
-                  asChild
+                  disabled={isSubmitting}
+                  onClick={() => handleSubscribe(plan.id as 'monthly' | 'yearly')}
                 >
-                  <Link to="/register">
-                    Subscribe {plan.name}
-                  </Link>
+                  Subscribe {plan.name}
                 </Button>
               </CardContent>
             </Card>

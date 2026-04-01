@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router-dom'
 import { useAuth } from '@/contexts/AuthContext'
 import { Button } from './ui/button'
-import { Menu, X, User, LogOut, CircleDashed } from 'lucide-react'
+import { Menu, X, LogOut, CircleDashed } from 'lucide-react'
 import { useState } from 'react'
 
 export default function Navigation() {
@@ -23,9 +23,9 @@ export default function Navigation() {
 
   const authLinks = isAuthenticated
     ? [
-        { to: '/dashboard', label: 'Dashboard' },
-        ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
-      ]
+      { to: '/dashboard', label: 'Dashboard' },
+      ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Admin' }] : []),
+    ]
     : []
 
   return (

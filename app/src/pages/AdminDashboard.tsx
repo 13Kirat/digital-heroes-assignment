@@ -8,56 +8,49 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
-import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { 
-  Table, 
-  TableBody, 
-  TableCell, 
-  TableHead, 
-  TableHeader, 
-  TableRow 
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow
 } from '@/components/ui/table'
-import { 
-  Users, 
-  Trophy, 
-  Heart, 
-  TrendingUp, 
-  CheckCircle2, 
-  XCircle,
+import {
+  Users,
+  Trophy,
+  Heart,
+  CheckCircle2,
   Loader2,
   Plus,
   Trash2,
   Play,
   Eye,
-  Settings,
-  BarChart3,
   Calendar,
   DollarSign,
   Search,
-  Filter,
   RefreshCw,
   Check,
   X
 } from 'lucide-react'
 import { toast } from 'sonner'
-import { 
-  getAllUsers, 
-  getPendingVerifications, 
+import {
+  getAllUsers,
+  getPendingVerifications,
   getDashboardStats,
   verifyWinner,
-  markPayoutCompleted,
   getCharities,
   createCharity,
-  updateCharity,
   deleteCharity,
   getDraws,
   createDraw,
   runDrawSimulation,
+  getWinnerProofSignedUrl,
   publishDrawResults
 } from '@/services/supabase'
 import type { User, Winner, Charity, Draw } from '@/types'
-import { formatCurrency, formatDate, generateDrawNumbers } from '@/lib/utils'
+import { formatCurrency, formatDate } from '@/lib/utils'
 
 export default function AdminDashboard() {
   const [users, setUsers] = useState<User[]>([])
@@ -81,7 +74,8 @@ export default function AdminDashboard() {
   const [selectedDraw, setSelectedDraw] = useState<Draw | null>(null)
   const [simulatedNumbers, setSimulatedNumbers] = useState<number[]>([])
   const [isSimulating, setIsSimulating] = useState(false)
-  
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null)
+
   // Form states
   const [newCharity, setNewCharity] = useState({ name: '', description: '', website_url: '' })
   const [newDraw, setNewDraw] = useState({ draw_date: '', draw_type: 'random', total_pool: 5000 })
@@ -123,16 +117,6 @@ export default function AdminDashboard() {
     setSelectedWinner(null)
   }
 
-  async function handleMarkPaid(winnerId: string) {
-    const { error } = await markPayoutCompleted(winnerId)
-    if (error) {
-      toast.error('Failed to mark payout')
-    } else {
-      toast.success('Payout marked as completed')
-      await loadAdminData()
-    }
-  }
-
   async function handleCreateCharity(e: React.FormEvent) {
     e.preventDefault()
     const { error } = await createCharity({
@@ -170,7 +154,7 @@ export default function AdminDashboard() {
 
   async function handleDeleteCharity(charityId: string) {
     if (!confirm('Are you sure you want to delete this charity?')) return
-    
+
     const { error } = await deleteCharity(charityId)
     if (error) {
       toast.error('Failed to delete charity')
@@ -182,24 +166,24 @@ export default function AdminDashboard() {
 
   async function runSimulation() {
     if (!selectedDraw) return
-    
+
     setIsSimulating(true)
     setSimulatedNumbers([])
-    
+
     // Animate number generation
-    const numbers = generateDrawNumbers()
+    const numbers = await runDrawSimulation(selectedDraw.id)
     for (let i = 0; i < numbers.length; i++) {
       await new Promise(resolve => setTimeout(resolve, 500))
       setSimulatedNumbers(prev => [...prev, numbers[i]])
     }
-    
+
     setIsSimulating(false)
     toast.success('Simulation complete!')
   }
 
   async function publishResults() {
     if (!selectedDraw || simulatedNumbers.length !== 5) return
-    
+
     const { error } = await publishDrawResults(selectedDraw.id, simulatedNumbers)
     if (error) {
       toast.error('Failed to publish results')
@@ -211,7 +195,7 @@ export default function AdminDashboard() {
     }
   }
 
-  const filteredUsers = users.filter(u => 
+  const filteredUsers = users.filter(u =>
     u.name.toLowerCase().includes(userSearch.toLowerCase()) ||
     u.email.toLowerCase().includes(userSearch.toLowerCase())
   )
@@ -228,7 +212,7 @@ export default function AdminDashboard() {
     <div className="pt-24 pb-12 px-4 sm:px-6 lg:px-8">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: -20 }}
           animate={{ opacity: 1, y: 0 }}
           className="mb-8"
@@ -238,7 +222,7 @@ export default function AdminDashboard() {
         </motion.div>
 
         {/* Stats Grid */}
-        <motion.div 
+        <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.1 }}
@@ -370,7 +354,7 @@ export default function AdminDashboard() {
                     </div>
                   ) : (
                     pendingVerifications.map((winner) => (
-                      <motion.div 
+                      <motion.div
                         key={winner.id}
                         initial={{ opacity: 0, y: 10 }}
                         animate={{ opacity: 1, y: 0 }}
@@ -390,8 +374,12 @@ export default function AdminDashboard() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => {
+                          onClick={async () => {
                             setSelectedWinner(winner)
+                            const previewUrl = winner.proof_url
+                              ? await getWinnerProofSignedUrl(winner.proof_url)
+                              : null
+                            setProofPreviewUrl(previewUrl)
                             setVerifyDialogOpen(true)
                           }}
                         >
@@ -425,7 +413,7 @@ export default function AdminDashboard() {
               <CardContent>
                 <div className="grid md:grid-cols-2 gap-4">
                   {charities.map((charity) => (
-                    <motion.div 
+                    <motion.div
                       key={charity.id}
                       initial={{ opacity: 0, scale: 0.95 }}
                       animate={{ opacity: 1, scale: 1 }}
@@ -475,7 +463,7 @@ export default function AdminDashboard() {
               <CardContent>
                 <div className="space-y-3">
                   {draws.map((draw) => (
-                    <motion.div 
+                    <motion.div
                       key={draw.id}
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
@@ -546,12 +534,12 @@ export default function AdminDashboard() {
                   <p className="text-sm text-muted-foreground">Prize Amount</p>
                   <p className="text-2xl font-bold text-primary">{formatCurrency(selectedWinner.prize_amount)}</p>
                 </div>
-                {selectedWinner.proof_url && (
+                {proofPreviewUrl && (
                   <div>
                     <p className="text-sm text-muted-foreground mb-2">Proof</p>
-                    <img 
-                      src={selectedWinner.proof_url} 
-                      alt="Winner proof" 
+                    <img
+                      src={proofPreviewUrl}
+                      alt="Winner proof"
                       className="max-w-full rounded-lg border"
                     />
                   </div>
@@ -634,8 +622,8 @@ export default function AdminDashboard() {
               </div>
               <div className="space-y-2">
                 <Label htmlFor="draw_type">Draw Type</Label>
-                <Select 
-                  value={newDraw.draw_type} 
+                <Select
+                  value={newDraw.draw_type}
                   onValueChange={(value) => setNewDraw({ ...newDraw, draw_type: value })}
                 >
                   <SelectTrigger>
@@ -696,10 +684,10 @@ export default function AdminDashboard() {
                   </AnimatePresence>
                 )}
               </div>
-              
+
               <div className="flex justify-center gap-3">
-                <Button 
-                  onClick={runSimulation} 
+                <Button
+                  onClick={runSimulation}
                   disabled={isSimulating}
                   variant="outline"
                 >
@@ -715,7 +703,7 @@ export default function AdminDashboard() {
                     </>
                   )}
                 </Button>
-                <Button 
+                <Button
                   onClick={publishResults}
                   disabled={simulatedNumbers.length !== 5}
                 >
